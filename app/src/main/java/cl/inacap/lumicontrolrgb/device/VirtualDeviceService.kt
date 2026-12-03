@@ -17,6 +17,17 @@ data class DeviceSnapshot(
     val connected: Boolean get() = connection == ConnectionState.CONNECTED
 }
 
+/**
+ * Punto de entrada único para los comandos de la interfaz.
+ *
+ * Uso desde la UI (integración en MainActivity):
+ * - send(DeviceCommand): envía un comando y devuelve un DeviceResponse.
+ * - connect() / disconnect(): simulan la conexión del dispositivo.
+ * - snapshot(): entrega el estado de conexión, la iluminación y el registro de actividad.
+ *
+ * La interfaz no debe modificar LightingController directamente.
+ */
+
 class VirtualDeviceService {
     private val lighting = LightingController()
     private var connection = ConnectionState.CONNECTED
