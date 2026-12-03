@@ -1,192 +1,137 @@
 package cl.inacap.lumicontrolrgb.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cl.inacap.lumicontrolrgb.components.ConnectionIndicator
+import cl.inacap.lumicontrolrgb.components.ActivityPanel
+import cl.inacap.lumicontrolrgb.components.CadenceControls
 import cl.inacap.lumicontrolrgb.components.LedPreview
-import cl.inacap.lumicontrolrgb.components.ModeSelector
-import cl.inacap.lumicontrolrgb.components.SectionCard
-import cl.inacap.lumicontrolrgb.device.DeviceActivity
-import cl.inacap.lumicontrolrgb.model.ConnectionState
+import cl.inacap.lumicontrolrgb.components.LevelSlider
+import cl.inacap.lumicontrolrgb.components.ModeControls
+import cl.inacap.lumicontrolrgb.components.RgbControls
+import cl.inacap.lumicontrolrgb.device.DeviceSnapshot
 import cl.inacap.lumicontrolrgb.model.DeviceCommand
 import cl.inacap.lumicontrolrgb.model.LightingMode
-import cl.inacap.lumicontrolrgb.model.LightingState
-import cl.inacap.lumicontrolrgb.model.RgbColor
-import cl.inacap.lumicontrolrgb.ui.theme.LumiBlue
-import cl.inacap.lumicontrolrgb.ui.theme.LumiTextSoft
+
+private val tabs = listOf("Ambiente", "Color", "Modos")
+private val environments = listOf(
+    LightingMode.DIURNO,
+    LightingMode.LECTURA,
+    LightingMode.ESTUDIO,
+    LightingMode.DESCANSO,
+    LightingMode.NOCHE
+)
 
 @Composable
 fun ControlScreen(
-    lightingState: LightingState,
-    connectionState: ConnectionState,
-    statusMessage: String,
-    activityLog: List<DeviceActivity>,
-    onBack: () -> Unit,
+    snapshot: DeviceSnapshot,
     onCommand: (DeviceCommand) -> Unit,
-    onSimulateConnectionLoss: () -> Unit,
-    modifier: Modifier = Modifier
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onBack: () -> Unit
 ) {
-    val ledColor = Color(
-        lightingState.color.red / 255f,
-        lightingState.color.green / 255f,
-        lightingState.color.blue / 255f
-    )
+    val state = snapshot.lighting
+    val connected = snapshot.connected
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showActivity by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 28.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 620.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column {
-                Text("LUMI Control", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Tira LED virtual", style = MaterialTheme.typography.bodyMedium, color = LumiTextSoft)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "LUMI Control RGB",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onBack) { Text("Volver") }
             }
-            OutlinedButton(onClick = onBack) { Text("Salir") }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        ConnectionIndicator(isConnected = connectionState == ConnectionState.CONNECTED)
-        Spacer(Modifier.height(14.dp))
-        LedPreview(color = ledColor, isOn = lightingState.isOn, brightness = lightingState.brightness.toFloat())
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = "Comunicación simulada") {
-            Text(statusMessage, color = LumiTextSoft)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    onCommand(if (connectionState == ConnectionState.CONNECTED) DeviceCommand.Disconnect else DeviceCommand.Connect)
-                }) { Text(if (connectionState == ConnectionState.CONNECTED) "Desconectar" else "Conectar") }
-                OutlinedButton(onClick = onSimulateConnectionLoss) { Text("Simular corte") }
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { onCommand(DeviceCommand.Invalid("Formato de comando no reconocido")) }) {
-                Text("Simular comando inválido")
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = "Encendido y brillo") {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Column {
-                    Text(if (lightingState.isOn) "Iluminación encendida" else "Iluminación apagada", fontWeight = FontWeight.SemiBold)
-                    Text("Comando enviado al dispositivo virtual", style = MaterialTheme.typography.bodySmall, color = LumiTextSoft)
-                }
-                Switch(checked = lightingState.isOn, onCheckedChange = { onCommand(DeviceCommand.SetPower(it)) })
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("Brillo: ${lightingState.brightness}%", fontWeight = FontWeight.SemiBold)
-            Slider(
-                value = lightingState.brightness.toFloat(),
-                onValueChange = { onCommand(DeviceCommand.SetBrightness(it.toInt())) },
-                valueRange = 0f..100f
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = "Color RGB") {
-            Text("RGB: ${lightingState.color.red}, ${lightingState.color.green}, ${lightingState.color.blue}", color = LumiTextSoft)
-            Spacer(Modifier.height(8.dp))
-            ColorOptions(selected = lightingState.color) { color ->
-                onCommand(DeviceCommand.SetRgb(color.red, color.green, color.blue))
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = "Modos de iluminación") {
-            ModeSelector(
-                selectedMode = lightingState.mode.displayName,
-                onModeSelected = { name ->
-                    onCommand(DeviceCommand.SelectMode(LightingMode.values().first { it.displayName == name }))
-                }
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                if (lightingState.mode.isDynamic) "Cadencia: ${lightingState.cadence}%" else "Modo estático: cadencia deshabilitada",
-                fontWeight = FontWeight.SemiBold
-            )
-            Slider(
-                value = lightingState.cadence.toFloat(),
-                onValueChange = { onCommand(DeviceCommand.SetCadence(it.toInt())) },
-                valueRange = 0f..100f,
-                enabled = lightingState.mode.isDynamic
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-        SectionCard(title = "Actividad del dispositivo") {
-            if (activityLog.isEmpty()) {
-                Text("Aún no se han enviado comandos.", color = LumiTextSoft)
-            } else {
-                activityLog.takeLast(4).reversed().forEach { activity ->
-                    Text("${activity.action}: ${activity.detail}", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(4.dp))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = { onCommand(DeviceCommand.SetBrightness(lightingState.brightness)) },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = LumiBlue)
-        ) { Text("REENVIAR CONFIGURACIÓN") }
-    }
-}
-
-private data class ColorOption(val name: String, val color: RgbColor)
-
-@Composable
-private fun ColorOptions(selected: RgbColor, onColorSelected: (RgbColor) -> Unit) {
-    val options = listOf(
-        ColorOption("Azul", RgbColor(33, 150, 243)),
-        ColorOption("Rojo", RgbColor(229, 57, 53)),
-        ColorOption("Verde", RgbColor(46, 173, 98)),
-        ColorOption("Violeta", RgbColor(126, 87, 194)),
-        ColorOption("Blanco", RgbColor(245, 248, 255))
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.chunked(3).forEach { rowOptions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                rowOptions.forEach { option ->
-                    OutlinedButton(
-                        onClick = { onColorSelected(option.color) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = if (selected == option.color) LumiBlue else MaterialTheme.colorScheme.onSurface
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Dispositivo virtual", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            if (connected) "Conectado" else "Desconectado",
+                            color = if (connected) Color(0xFF176043) else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
                         )
-                    ) { Text(option.name) }
+                    }
+                    FilledTonalButton(onClick = if (connected) onDisconnect else onConnect) {
+                        Text(if (connected) "Desconectar" else "Conectar")
+                    }
                 }
-                repeat(3 - rowOptions.size) { Spacer(Modifier.width(0.dp).weight(1f)) }
             }
+            LedPreview(state, connected) {
+                onCommand(if (state.powered) DeviceCommand.LedOff else DeviceCommand.LedOn)
+            }
+            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
+                tabs.forEachIndexed { index, title ->
+                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
+                }
+            }
+            LevelSlider(
+                "Brillo", state.brightness, 100, connected,
+                { onCommand(DeviceCommand.SetBrightness(it)) }, " %"
+            )
+            if (tab != 1) {
+                CadenceControls(state.cadence, connected && state.supportsCadence) {
+                    onCommand(DeviceCommand.SetSpeed(it.label))
+                }
+            }
+            if (tab == 1) {
+                RgbControls(state.rgb, connected) { onCommand(DeviceCommand.SetColor(it)) }
+            } else {
+                ModeControls(
+                    if (tab == 0) environments else LightingMode.entries,
+                    state.mode,
+                    connected
+                ) { onCommand(DeviceCommand.SetMode(it.label)) }
+            }
+            ActivityPanel(
+                entries = snapshot.activity,
+                expanded = showActivity,
+                onToggle = { showActivity = !showActivity },
+                onTest = { onCommand(DeviceCommand.SetBrightness(state.brightness)) },
+                onInvalid = { onCommand(DeviceCommand.Invalid()) }
+            )
         }
     }
 }
