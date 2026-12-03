@@ -40,7 +40,11 @@ class VirtualDeviceService {
 
     @Synchronized
     fun send(command: DeviceCommand): DeviceResponse {
-        val response = execute(command)
+        val response = if (connection == ConnectionState.DISCONNECTED) {
+            DeviceResponse(false, "Dispositivo virtual desconectado")
+        } else {
+            execute(command)
+        }
         return record(command.label, response)
     }
 
@@ -51,7 +55,7 @@ class VirtualDeviceService {
         is DeviceCommand.SetBrightness -> lighting.setBrightness(command.percent).toResponse()
         is DeviceCommand.SetMode -> lighting.setMode(command.name).toResponse()
         is DeviceCommand.SetSpeed -> lighting.setCadence(command.cadence).toResponse()
-        is DeviceCommand.Invalid -> TODO("Manejo de comando invalido pendiente")
+        is DeviceCommand.Invalid -> DeviceResponse(false, "Comando inválido")
     }
 
     private fun LightingResult.toResponse(): DeviceResponse = DeviceResponse(success, message)
